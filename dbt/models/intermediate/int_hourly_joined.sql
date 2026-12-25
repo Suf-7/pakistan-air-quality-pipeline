@@ -1,5 +1,5 @@
--- Weather is published a few days later than air quality, so it is a left join and the
--- weather columns fill in on a later run.
+-- A left join, so an hour still counts when its weather is missing. The weather columns
+-- fill in on a later run, once that hour has been extracted.
 select
     a.city_id,
     a.observed_at_utc,
