@@ -1,0 +1,5 @@
+version: 2
+
+models:
+  - name: int_hourly_joined
+    description: Air quality with the weather of the same hour, plus Pakistan local time.
