@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Architecture</title>
+<style>
+body{margin:0;background:#111;color:#efefef;font:16px/1.4 "Segoe UI",system-ui,sans-serif;width:1280px}
+main{padding:36px 40px}h1{font-size:26px;margin:0 0 4px}p.sub{margin:0 0 26px;color:#9c9c9c}
+.af{border:1px solid #3a3a3a;border-radius:14px;padding:16px 18px 20px}.lab{color:#9c9c9c;font-size:14px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:1fr 34px 1fr 34px 2.1fr 34px 1fr;align-items:stretch}
+.box{background:#191919;border:1px solid #2c2c2c;border-top:3px solid #338ced;border-radius:8px;padding:14px 16px}
+.box b{display:block;font-size:17px;margin-bottom:6px}.box span{display:block;color:#b8b8b8;font-size:14px}
+.arr{display:flex;align-items:center;justify-content:center;color:#6aabf1;font-size:22px}
+.dbt{display:grid;grid-template-columns:1fr 1.1fr 1.25fr;gap:10px;margin-top:8px}
+.dbt div{background:#222;border-radius:6px;padding:9px 11px;font-size:14px;color:#b8b8b8}.dbt b{font-size:15px;color:#efefef;margin-bottom:3px}
+.dags{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px;color:#b8b8b8;font-size:14px}
+</style><main><h1>Pakistan air quality pipeline</h1><p class="sub">10 cities, hourly, August 2022 to today</p>
+<div class="af"><div class="lab">Orchestrated by Apache Airflow</div><div class="row">
+<div class="box"><b>Open-Meteo APIs</b><span>Air quality (CAMS)</span><span>Weather reanalysis</span></div><div class="arr">→</div>
+<div class="box"><b>Landing zone</b><span>Typed Parquet, one file per source and window</span><span>Reruns replace files</span></div><div class="arr">→</div>
+<div class="box"><b>DuckDB warehouse, built and tested by dbt</b><div class="dbt"><div><b>staging</b>Newest extract per hour</div><div><b>intermediate</b>Weather join, local time</div><div><b>marts</b>Hourly facts, daily AQI, smog episodes</div></div></div><div class="arr">→</div>
+<div class="box"><b>Dashboard</b><span>Streamlit and Plotly, read-only</span></div></div>
+<div class="dags"><div>airq_extract_daily and airq_backfill write landing files and update an asset</div><div>airq_transform starts when the asset changes. It is the only DAG that writes to DuckDB</div></div></div></main>
