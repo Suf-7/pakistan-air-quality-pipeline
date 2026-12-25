@@ -1,5 +1,31 @@
 version: 2
 
 models:
+  - name: int_faulty_hours
+    description: >
+      Hours left out of the marts because the source was broken for every city at once.
+      Kept as a model so the exclusions can be inspected.
+    data_tests:
+      - few_enough:
+          arguments: { max_rows: 72 }
+
   - name: int_hourly_joined
     description: Air quality with the weather of the same hour, plus Pakistan local time.
+
+unit_tests:
+  - name: only_country_wide_zero_no2_is_faulty
+    description: One city with zero NO2 is a possible reading. Every city at once is a fault.
+    model: int_faulty_hours
+    given:
+      - input: ref('stg_air_quality')
+        format: sql
+        rows: |
+          select 'city_' || i as city_id, timestamp '2025-01-01 00:00' as observed_at_utc,
+                 0.7 as pm2_5, 0.0 as nitrogen_dioxide
+          from range(5) t(i)
+          union all
+          select 'city_' || i, timestamp '2025-01-01 01:00', 40.0, case when i = 0 then 0.0 else 12.0 end
+          from range(5) t(i)
+    expect:
+      rows:
+        - { observed_at_utc: 2025-01-01 00:00:00, cities: 5, pm2_5_max: 0.7 }

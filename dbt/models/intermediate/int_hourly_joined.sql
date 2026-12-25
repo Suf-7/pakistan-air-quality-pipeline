@@ -20,3 +20,4 @@ from {{ ref('stg_air_quality') }} as a
 left join {{ ref('stg_weather') }} as w
     on a.city_id = w.city_id
     and a.observed_at_utc = w.observed_at_utc
+where a.observed_at_utc not in (select observed_at_utc from {{ ref('int_faulty_hours') }})
