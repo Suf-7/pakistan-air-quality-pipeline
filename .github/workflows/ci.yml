@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install -e . pytest ruff
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+
+  dbt:
+    runs-on: ubuntu-latest
+    env:
+      AIRQ_DATA_DIR: ${{ github.workspace }}/sample_data
+      DBT_PROFILES_DIR: .
+    defaults:
+      run: { working-directory: dbt }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: pip install "dbt-core==1.12.*" "dbt-duckdb==1.12.*"
+      - name: Build and test on the sample data
+        run: dbt build --exclude-resource-type unit_test
+      - name: Unit tests
+        run: dbt test --select test_type:unit
+      - name: A second run must change nothing
+        run: dbt run --select fct_air_quality_hourly | tee run.log && grep -q "OK 0" <(sed 's/\x1b\[[0-9;]*m//g' run.log)
+
+  airflow:
+    # Builds the real image, backfills ten days from the live API and waits for the
+    # asset-triggered transform to finish.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose up --build --detach
+      - name: DAG tests
+        run: docker compose exec -T airflow bash -c "pip install -q pytest && cd /opt/airq && python -m pytest -q -p no:cacheprovider tests/test_dags.py"
+      - name: Run the pipeline
+        run: bash scripts/e2e.sh
+      - if: failure()
+        run: docker compose logs --tail 200
