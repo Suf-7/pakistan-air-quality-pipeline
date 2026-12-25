@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: dim_city
+    description: The ten cities the pipeline follows.
+    columns:
+      - name: city_id
+        data_tests: [unique, not_null]
+
+  - name: fct_air_quality_hourly
+    description: >
+      Incremental fact table, one row per city and hour. Each run only processes rows
+      extracted since the last run, and replaces hours that were extracted again.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, observed_at_utc] }
+    columns:
+      - name: city_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('dim_city'), field: city_id }
+      - name: date_local
+        description: Calendar date in Pakistan (UTC+5).
+        data_tests: [not_null]
+
+  - name: fct_air_quality_daily
+    description: Daily means in Pakistan time. Days with fewer than 18 hourly values are left out.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, date_local] }
+    columns:
+      - name: hours_observed
+        data_tests:
+          - in_range: { arguments: { min_value: 18, max_value: 24 } }
+      - name: aqi
+        description: US EPA index for the daily mean PM2.5 (2024 breakpoints).
+        data_tests:
+          - not_null
+          - in_range: { arguments: { min_value: 0 } }
+      - name: aqi_category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - Good
+                  - Moderate
+                  - Unhealthy for Sensitive Groups
+                  - Unhealthy
+                  - Very Unhealthy
+                  - Hazardous
+
+  - name: fct_smog_episodes
+    description: Runs of three or more days in a row with a daily AQI of 201 or higher.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, started_on] }
+    columns:
+      - name: days
+        data_tests:
+          - in_range: { arguments: { min_value: 3 } }
+
+  - name: agg_city_month
+    description: Monthly summary for the dashboard.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, month] }
+
+  - name: agg_wind_effect
+    description: Mean winter PM2.5 by daily wind speed band.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, wind_band] }

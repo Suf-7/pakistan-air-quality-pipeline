@@ -1,0 +1,81 @@
+version: 2
+
+unit_tests:
+  - name: aqi_matches_epa_breakpoints
+    description: Checks both ends of the EPA segments, truncation and the extension above 500.
+    model: fct_air_quality_daily
+    overrides:
+      vars: { min_hours_per_day: 1 }
+    given:
+      - input: ref('fct_air_quality_hourly')
+        rows:
+          - { city_id: a, date_local: 2025-01-01, pm2_5: 9.0 }
+          - { city_id: a, date_local: 2025-01-02, pm2_5: 9.09 }
+          - { city_id: a, date_local: 2025-01-03, pm2_5: 9.1 }
+          - { city_id: a, date_local: 2025-01-04, pm2_5: 35.5 }
+          - { city_id: a, date_local: 2025-01-05, pm2_5: 125.4 }
+          - { city_id: a, date_local: 2025-01-06, pm2_5: 125.5 }
+          - { city_id: a, date_local: 2025-01-07, pm2_5: 325.4 }
+          - { city_id: a, date_local: 2025-01-08, pm2_5: 400.0 }
+    expect:
+      rows:
+        - { date_local: 2025-01-01, aqi: 50, aqi_category: Good, is_above_who_guideline: false }
+        - { date_local: 2025-01-02, aqi: 50, aqi_category: Good, is_above_who_guideline: false }
+        - { date_local: 2025-01-03, aqi: 51, aqi_category: Moderate, is_above_who_guideline: false }
+        - { date_local: 2025-01-04, aqi: 101, aqi_category: Unhealthy for Sensitive Groups, is_above_who_guideline: true }
+        - { date_local: 2025-01-05, aqi: 200, aqi_category: Unhealthy, is_above_who_guideline: true }
+        - { date_local: 2025-01-06, aqi: 201, aqi_category: Very Unhealthy, is_above_who_guideline: true }
+        - { date_local: 2025-01-07, aqi: 500, aqi_category: Hazardous, is_above_who_guideline: true }
+        - { date_local: 2025-01-08, aqi: 649, aqi_category: Hazardous, is_above_who_guideline: true }
+
+  - name: incomplete_days_are_left_out
+    model: fct_air_quality_daily
+    overrides:
+      vars: { min_hours_per_day: 2 }
+    given:
+      - input: ref('fct_air_quality_hourly')
+        rows:
+          - { city_id: a, date_local: 2025-01-01, pm2_5: 10 }
+          - { city_id: a, date_local: 2025-01-02, pm2_5: 10 }
+          - { city_id: a, date_local: 2025-01-02, pm2_5: 20 }
+    expect:
+      rows:
+        - { date_local: 2025-01-02, hours_observed: 2, pm2_5_avg: 15, pm2_5_max: 20 }
+
+  - name: episodes_split_on_gaps_and_cities
+    model: fct_smog_episodes
+    given:
+      - input: ref('fct_air_quality_daily')
+        rows:
+          - { city_id: a, date_local: 2025-01-01, aqi: 201, pm2_5_avg: 100 }
+          - { city_id: a, date_local: 2025-01-02, aqi: 300, pm2_5_avg: 200 }
+          - { city_id: a, date_local: 2025-01-03, aqi: 250, pm2_5_avg: 150 }
+          - { city_id: a, date_local: 2025-01-04, aqi: 200, pm2_5_avg: 90 }
+          - { city_id: a, date_local: 2025-01-05, aqi: 220, pm2_5_avg: 130 }
+          - { city_id: a, date_local: 2025-01-06, aqi: 220, pm2_5_avg: 130 }
+          - { city_id: b, date_local: 2025-01-04, aqi: 210, pm2_5_avg: 130 }
+    expect:
+      rows:
+        - { city_id: a, started_on: 2025-01-01, ended_on: 2025-01-03, days: 3, pm2_5_avg: 150, peak_aqi: 300, peak_on: 2025-01-02 }
+
+  - name: incremental_run_takes_new_and_updated_rows
+    description: >
+      Unchanged rows are skipped and re-extracted rows are replaced. A new row is loaded even
+      if it was extracted before the newest stored row, as happens after a slow backfill.
+    model: fct_air_quality_hourly
+    overrides:
+      macros: { is_incremental: true }
+    given:
+      - input: ref('int_hourly_joined')
+        rows:
+          - { city_id: a, observed_at_utc: 2025-01-02 00:00:00, observed_at_local: 2025-01-02 05:00:00, pm2_5: 1, extracted_at_utc: 2025-02-03 00:00:00 }
+          - { city_id: a, observed_at_utc: 2025-01-03 00:00:00, observed_at_local: 2025-01-03 05:00:00, pm2_5: 9, extracted_at_utc: 2025-02-04 00:00:00 }
+          - { city_id: a, observed_at_utc: 2024-01-01 20:00:00, observed_at_local: 2024-01-02 01:00:00, pm2_5: 2, extracted_at_utc: 2025-02-01 00:00:00 }
+      - input: this
+        rows:
+          - { city_id: a, observed_at_utc: 2025-01-02 00:00:00, pm2_5: 1, extracted_at_utc: 2025-02-03 00:00:00 }
+          - { city_id: a, observed_at_utc: 2025-01-03 00:00:00, pm2_5: 3, extracted_at_utc: 2025-02-03 00:00:00 }
+    expect:
+      rows:
+        - { observed_at_utc: 2024-01-01 20:00:00, date_local: 2024-01-02, pm2_5: 2 }
+        - { observed_at_utc: 2025-01-03 00:00:00, date_local: 2025-01-03, pm2_5: 9 }
