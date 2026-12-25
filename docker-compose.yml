@@ -1,0 +1,16 @@
+# Airflow on one machine, for trying the pipeline out. `standalone` runs the scheduler, the
+# DAG processor and the web UI together, with SQLite as its metadata database.
+services:
+  airflow:
+    build: .
+    command: standalone
+    environment:
+      # No login. That is only acceptable because the port is open to this machine alone.
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - airq-data:/opt/airq/data
+
+volumes:
+  airq-data:
