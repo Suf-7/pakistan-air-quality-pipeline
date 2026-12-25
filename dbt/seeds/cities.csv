@@ -1,0 +1,11 @@
+city_id,city_name,province,latitude,longitude
+lahore,Lahore,Punjab,31.5497,74.3436
+faisalabad,Faisalabad,Punjab,31.4180,73.0790
+gujranwala,Gujranwala,Punjab,32.1617,74.1883
+multan,Multan,Punjab,30.1978,71.4711
+rawalpindi,Rawalpindi,Punjab,33.5973,73.0479
+islamabad,Islamabad,Islamabad Capital Territory,33.7215,73.0433
+peshawar,Peshawar,Khyber Pakhtunkhwa,34.0080,71.5785
+karachi,Karachi,Sindh,24.8607,67.0011
+hyderabad,Hyderabad,Sindh,25.3792,68.3683
+quetta,Quetta,Balochistan,30.1834,66.9987
