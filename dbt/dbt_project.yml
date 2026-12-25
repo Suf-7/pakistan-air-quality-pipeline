@@ -1,0 +1,37 @@
+name: airq
+version: "1.0.0"
+config-version: 2
+profile: airq
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+vars:
+  # WHO 2021 guideline for the 24-hour mean of PM2.5, in µg/m³.
+  who_pm2_5_daily: 15
+  # A day needs this many hourly values before its mean is trusted (75% of 24).
+  min_hours_per_day: 18
+  # A smog episode is a run of days at or above this AQI ("Very Unhealthy").
+  smog_aqi: 201
+  smog_min_days: 3
+
+seeds:
+  airq:
+    cities:
+      +column_types:
+        latitude: double
+        longitude: double
+
+models:
+  airq:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts

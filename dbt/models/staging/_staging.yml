@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_air_quality
+    description: One row per city and UTC hour, newest extract wins. Hours without PM2.5 are dropped.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, observed_at_utc] }
+    columns:
+      - name: city_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: { to: ref('cities'), field: city_id }
+      - name: pm2_5
+        description: Fine particles in µg/m³.
+        data_tests:
+          - in_range: { arguments: { min_value: 0, max_value: 2000 } }
+
+  - name: stg_weather
+    description: One row per city and UTC hour, newest extract wins.
+    data_tests:
+      - unique_grain:
+          arguments: { columns: [city_id, observed_at_utc] }
+    columns:
+      - name: temperature_c
+        data_tests:
+          - in_range: { arguments: { min_value: -30, max_value: 60 } }
+      - name: humidity_pct
+        data_tests:
+          - in_range: { arguments: { min_value: 0, max_value: 100 } }
+      - name: wind_speed_kmh
+        data_tests:
+          - in_range: { arguments: { min_value: 0, max_value: 250 } }

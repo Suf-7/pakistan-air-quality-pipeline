@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: landing
+    description: Parquet files written by `airq extract`, one per source and date window.
+    config:
+      external_location: "read_parquet('{{ env_var('AIRQ_DATA_DIR', '../data') }}/landing/{name}/*.parquet')"
+      loaded_at_field: extracted_at_utc
+      freshness:
+        warn_after: { count: 36, period: hour }
+        error_after: { count: 7, period: day }
+    tables:
+      - name: air_quality
+        description: Hourly pollutants from the CAMS global model, served by Open-Meteo.
+      - name: weather
+        description: Hourly weather reanalysis, served by Open-Meteo.
